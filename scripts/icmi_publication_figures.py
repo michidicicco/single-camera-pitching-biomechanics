@@ -53,9 +53,9 @@ def main():
     ax.set_yticks(y,[f"{r.algorithm}, {r.window_ms} ms, k={r.k}" for r in t.itertuples()]); ax.set(xlabel="Adjusted Rand index",xlim=(-.15,1.05)); ax.legend(frameon=False,fontsize=8); ax.invert_yaxis()
     save(fig,"fig04_bootstrap_partition")
     t=read("full_refit_bootstrap/refit_pca_replicates.csv"); t=t[t.replicate>=0]
-    fig,ax=plt.subplots(figsize=(4.3,3.0)); ax.boxplot([t[t.window_ms==w].max_angle_deg.dropna() for w in [150,300]],labels=["150 ms","300 ms"],showfliers=False,whis=(2.5,97.5)); ax.set_ylabel("Maximum principal angle (degrees)"); ax.set_ylim(0,90)
+    fig,ax=plt.subplots(figsize=(4.3,3.0)); ax.boxplot([t[t.window_ms==w].max_angle_deg.dropna() for w in [150,300]],**({"tick_labels":["150 ms","300 ms"]} if tuple(map(int,matplotlib.__version__.split(".")[:2])) >= (3,9) else {"labels":["150 ms","300 ms"]}),showfliers=False,whis=(2.5,97.5)); ax.set_ylabel("Maximum principal angle (degrees)"); ax.set_ylim(0,90)
     save(fig,"fig05_bootstrap_pca")
-    t=read("participant_agreement.csv"); t=t[(t.subset=="pairwise")&(t.dataset=="alternative_filters")&t.feature.isin(common)]
+    t=read("matched_fps_agreement/participant_agreement.csv"); t=t[(t.subset=="pairwise")&(t.dataset=="alternative_filters")&t.feature.isin(common)]
     fig,ax=plt.subplots(figsize=(4.5,3.0))
     g=t.groupby(["condition","weighting"]).normalized_mae.median().unstack()
     g.plot.bar(ax=ax,rot=0); ax.set_ylabel("Median normalized MAE"); ax.set_xlabel("Alternative filter"); ax.legend(frameon=False,fontsize=8)

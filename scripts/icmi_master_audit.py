@@ -67,6 +67,7 @@ def main():
         t=tables.get(name)
         if t is None: return
         t=t.copy()
+        if name=="refit_ari_replicates.csv": t=t[t.replicate>=0]
         if filters:
             for col,val in filters.items(): t=t[t[col].astype(str)==str(val)]
         if "feature" in t and cols: t=t[t.feature.isin(cols)]

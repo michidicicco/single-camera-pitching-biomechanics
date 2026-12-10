@@ -82,7 +82,7 @@ def main():
     out=a.output_dir
     out.mkdir(parents=True,exist_ok=True)
     for name,data in [("event_timing_agreement",events),("downsample_feature_agreement",features),("downsample_coverage",coverage)]:
-        pd.DataFrame(data).to_csv(out/(name+".csv"),index=False)
+        pd.DataFrame(data).drop_duplicates().to_csv(out/(name+".csv"),index=False)
     manifest=dict(n_source_pitches=len(ref),n_pitchers=int(ref.pitcher_id.nunique()),n_features=len(cols),parameters=params,
         method="every second pose row, both offsets, preserve original timestamps, halve FPS, no anti-alias filter, no new pose inference",
         reference="native60 computational estimate, not ground truth",comparison="pairwise finite values, no additional QC filtering")

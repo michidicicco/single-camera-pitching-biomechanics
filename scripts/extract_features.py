@@ -410,7 +410,7 @@ def safe_timestamp_ms(df: pd.DataFrame, idx: int | None, fps: float) -> float:
         return float(idx * 1000.0 / fps)
     return np.nan
 
-def process_file(csv_path: Path, metadata_row: dict, default_throwing_side: str, *, max_interp_gap_ms: float, savgol_window_ms: float, event_savgol_window_ms: float, ffc_event_savgol_window_ms: float, ffc_lookback_ms: float, ffc_stability_hold_ms: float, ffc_precontact_window_ms: float, ffc_ground_tolerance_foot_length: float, release_search_start_frac: float) -> dict:
+def process_file(csv_path: Path, metadata_row: dict, default_throwing_side: str, *, max_interp_gap_ms: float, savgol_window_ms: float, event_savgol_window_ms: float, ffc_event_savgol_window_ms: float, ffc_lookback_ms: float, ffc_stability_hold_ms: float, ffc_precontact_window_ms: float, ffc_ground_tolerance_foot_length: float, release_search_start_frac: float, manual_event_indices: tuple[int, int] | None = None) -> dict:
     df = pd.read_csv(csv_path)
     n_frames = len(df)
     throwing_side = metadata_row.get('throwing_side', default_throwing_side)
@@ -506,6 +506,12 @@ def process_file(csv_path: Path, metadata_row: dict, default_throwing_side: str,
     if fps_valid:
         release_idx, release_conf, release_method, release_peak_idx, release_event_fraction, release_hold_frames = detect_release_idx(event_wrist_speed_norm, n_frames, fps, release_search_start_frac, throw_wrist_vis_arr)
     ffc_idx, ffc_conf, ffc_method, ffc_score, ffc_stride_score, ffc_ground_proximity_score, ffc_hold_frames, ffc_foot_length_ref, ffc_ground_tolerance, ffc_planted_y_ref, ffc_transition_strength = detect_ffc_idx(event_stride_length_norm, event_lead_heel, event_lead_foot_index, fps, release_idx, ffc_lookback_ms, lead_heel_vis_arr, lead_foot_index_vis_arr, ffc_stability_hold_ms, ffc_precontact_window_ms, ffc_ground_tolerance_foot_length)
+    if manual_event_indices is not None:
+        ffc_idx, release_idx = manual_event_indices
+        if not (fps_valid and 0 <= ffc_idx < release_idx < n_frames):
+            raise ValueError("Manual indices must be ordered zero-based frame positions with verified FPS.")
+        ffc_method = release_method = 'manual_reference'
+        ffc_conf = release_conf = np.nan
     sequence_ok = bool(ffc_idx is not None and release_idx is not None and (ffc_idx < release_idx))
     if sequence_ok:
         window = slice(ffc_idx, release_idx + 1)
@@ -605,3 +611,4 @@ def main() -> None:
     print(out_df[[c for c in cols if c in out_df.columns]].head().to_string(index=False))
 if __name__ == '__main__':
     main()
+

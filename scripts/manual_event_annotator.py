@@ -94,7 +94,7 @@ def draw_overlay(frame,row,index,total,frame_idx,n_frames,fps,ffc_idx,release_id
             rx=int(20+release_idx/(n_frames-1)*(w-40)); cv2.line(img,(rx,bar_y-8),(rx,bar_y+16),(255,255,0),2)
     return img
 
-def annotate_video(video_path: Path,row: pd.Series,index: int,total: int,prior=None):
+def annotate_video(video_path: Path,row: pd.Series,index: int,total: int,prior=None,allow_unobservable=False):
     cap=cv2.VideoCapture(str(video_path))
     if not cap.isOpened(): raise RuntimeError(f'Could not open video: {video_path}')
     fps=float(cap.get(cv2.CAP_PROP_FPS)); n_frames=int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -121,6 +121,7 @@ def annotate_video(video_path: Path,row: pd.Series,index: int,total: int,prior=N
         if key==-1: continue
         k=key&255
         if k in (ord('q'),ord('Q'),27): cap.release(); return {'action':'quit','ffc':ffc_idx,'release':release_idx}
+        if allow_unobservable and k in (ord('s'),ord('S')): cap.release(); return {'action':'unobservable','ffc':None,'release':None}
         if k==32: playing=not playing; last_tick=cv2.getTickCount(); continue
         if k in (ord('a'),ord('A')): playing=False; frame_idx=max(0,frame_idx-1); continue
         if k in (ord('d'),ord('D')): playing=False; frame_idx=min(n_frames-1,frame_idx+1); continue
@@ -159,3 +160,4 @@ def main():
         if result['action']=='quit': print('\nProgress saved. Exiting.'); break
     cv2.destroyAllWindows(); print(f'Completed this validation subset: {completed}/{len(sample)}'); print(f'Saved to: {args.out}')
 if __name__=='__main__': main()
+

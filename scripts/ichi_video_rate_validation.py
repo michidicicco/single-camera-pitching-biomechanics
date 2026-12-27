@@ -104,8 +104,17 @@ def project_score(g, reference):
     return s,bands
 
 
+def normalize_archive_band(series):
+    """Translate only the known historical names of the same three bands."""
+    return series.astype(str).str.strip().str.lower().replace({
+        "lower_relative_load": "lower",
+        "moderate_relative_load": "moderate",
+        "higher_relative_load": "higher",
+    })
+
+
 def canonicalize_relative_archive(d):
-    """Resolve the historical load-proxy names without changing their values."""
+    """Resolve historical names without changing scores or band membership."""
     d = d.copy()
     for suffix in MODES.values():
         for canonical, legacy in [
@@ -119,13 +128,15 @@ def canonicalize_relative_archive(d):
                     same = close(pd.to_numeric(d[canonical], errors="coerce"),
                                  pd.to_numeric(d[legacy], errors="coerce"))
                 else:
-                    same = d[canonical].astype(str).str.strip().str.lower().eq(
-                        d[legacy].astype(str).str.strip().str.lower()).all()
+                    same = normalize_archive_band(d[canonical]).eq(
+                        normalize_archive_band(d[legacy])).all()
                 if not same:
                     raise ValueError(f"Conflicting archival columns: {canonical} and {legacy}")
             elif canonical not in d:
                 d[canonical] = d[legacy]
                 print(f"Archive column: {legacy} -> {canonical}", flush=True)
+            if "_band_" in canonical:
+                d[canonical] = normalize_archive_band(d[canonical])
     # The legacy pipeline recorded its score-reference eligibility as
     # screening_eligible. Use that exact archived mask when present.
     if "screening_eligible" in d:
@@ -179,7 +190,11 @@ def frozen_inputs(a):
                                    ["lower","moderate"],default="higher"),index=g.index)
             expected_b.loc[archived_s.isna()] = "unknown"
             if not close(s,archived_s) or not expected_b.eq(archived_b).all():
-                raise ValueError(f"Archived {mode} scores/bands not reproduced for reference {pid}")
+                raise ValueError(
+                    f"Archived {mode} scores/bands not reproduced for reference {pid}; "
+                    f"max score difference={(s-archived_s).abs().max():.12g}, "
+                    f"band mismatches={int((~expected_b.eq(archived_b)).sum())}"
+                )
             ref_mu,ref_sd,_ = refs[str(pid)]
             refs[str(pid)] = (ref_mu,ref_sd,q)
     cohort = raw.loc[m.index].copy()

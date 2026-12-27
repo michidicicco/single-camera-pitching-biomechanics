@@ -104,9 +104,45 @@ def project_score(g, reference):
     return s,bands
 
 
+def canonicalize_relative_archive(d):
+    """Resolve the historical load-proxy names without changing their values."""
+    d = d.copy()
+    for suffix in MODES.values():
+        for canonical, legacy in [
+            (f"relative_mechanical_score_{suffix}", f"relative_load_proxy_{suffix}"),
+            (f"relative_mechanical_band_{suffix}", f"relative_load_band_{suffix}"),
+        ]:
+            if canonical not in d and legacy not in d:
+                raise ValueError(f"Missing archive column: expected {canonical} or {legacy}")
+            if canonical in d and legacy in d:
+                if "_score_" in canonical:
+                    same = close(pd.to_numeric(d[canonical], errors="coerce"),
+                                 pd.to_numeric(d[legacy], errors="coerce"))
+                else:
+                    same = d[canonical].astype(str).str.strip().str.lower().eq(
+                        d[legacy].astype(str).str.strip().str.lower()).all()
+                if not same:
+                    raise ValueError(f"Conflicting archival columns: {canonical} and {legacy}")
+            elif canonical not in d:
+                d[canonical] = d[legacy]
+                print(f"Archive column: {legacy} -> {canonical}", flush=True)
+    # The legacy pipeline recorded its score-reference eligibility as
+    # screening_eligible. Use that exact archived mask when present.
+    if "screening_eligible" in d:
+        old = pd.to_numeric(d["screening_eligible"], errors="coerce")
+        if not old.isin([0, 1]).all():
+            raise ValueError("Invalid archived screening_eligible values")
+        if "mechanical_analysis_eligible" in d:
+            new = pd.to_numeric(d["mechanical_analysis_eligible"], errors="coerce")
+            if not old.eq(new).all():
+                raise ValueError("Conflicting archival score eligibility masks")
+        d["mechanical_analysis_eligible"] = old
+    return d
+
+
 def frozen_inputs(a):
     m = read_table(a.model_ready)
-    rel = read_table(a.relative)
+    rel = canonicalize_relative_archive(read_table(a.relative))
     raw = read_table(a.features)
     lab = read_table(a.assignments)
     if len(m)!=156 or m.pitcher_id.nunique()!=8:
